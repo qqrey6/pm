@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}{{ record.company_name }}{% endblock %}
+{% block content %}
+{% set months = ['January','February','March','April','May','June','July','August','September','October','November','December'] %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <a class="small" href="{{ url_for('clients.index') }}">&larr; Clients &amp; Leads</a>
+    <h1 class="h3 mb-1">{{ record.company_name }}</h1>
+    <span class="badge text-bg-{{ 'success' if record.stage == 'client' else 'info' }}">{{ record.stage }}</span>
+    {% if record.client_code %}<span class="badge text-bg-dark">{{ record.client_code }}</span>{% endif %}
+    {% if record.stage == 'lead' %}<span class="badge text-bg-light border">{{ record.lead_status|label }}</span>{% endif %}
+  </div>
+  <a class="btn btn-outline-secondary" href="{{ url_for('clients.edit', client_id=record.id) }}">Edit details</a>
+</div>
+
+{% if record.stage == 'lead' %}
+  {% include "clients/_duplicates.html" %}
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card shadow-sm h-100">
+      <div class="card-header">Company details <span class="text-muted small">(entered once, reused by every module)</span></div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-sm-4">Registration no.</dt><dd class="col-sm-8">{{ record.registration_no or '–' }}</dd>
+          <dt class="col-sm-4">Tax file no.</dt><dd class="col-sm-8">{{ record.tax_file_no or '–' }}</dd>
+          <dt class="col-sm-4">Industry</dt><dd class="col-sm-8">{{ record.industry or '–' }}</dd>
+          <dt class="col-sm-4">Contact</dt>
+          <dd class="col-sm-8">{{ record.contact_name or '–' }}<br>
+            <span class="text-muted">{{ record.contact_email or '' }} {{ record.contact_phone or '' }}</span></dd>
+          <dt class="col-sm-4">Address</dt><dd class="col-sm-8">{{ record.address or '–' }}</dd>
+          <dt class="col-sm-4">Commencement</dt><dd class="col-sm-8">{{ record.commencement_date|d }}</dd>
+          <dt class="col-sm-4">Financial year end</dt>
+          <dd class="col-sm-8">{{ months[record.fye_month - 1] if record.fye_month else '–' }}</dd>
+          <dt class="col-sm-4">Lead source</dt><dd class="col-sm-8">{{ (record.lead_source or '–')|label }}</dd>
+          <dt class="col-sm-4">Notes</dt><dd class="col-sm-8">{{ record.notes or '–' }}</dd>
+          <dt class="col-sm-4">Created</dt>
+          <dd class="col-sm-8">{{ record.created_at|dt }}{% if record.created_by %} by {{ record.created_by.name }}{% endif %}</dd>
+          {% if record.converted_at %}
+            <dt class="col-sm-4">Converted</dt>
+            <dd class="col-sm-8">{{ record.converted_at|dt }}{% if record.converted_by %} by {{ record.converted_by.name }}{% endif %}</dd>
+          {% endif %}
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    {% if record.stage == 'lead' %}
+      <div class="card shadow-sm mb-3">
+        <div class="card-header">Lead status</div>
+        <div class="card-body">
+          <form method="post" action="{{ url_for('clients.update_status', client_id=record.id) }}" class="d-flex gap-2">
+            <select class="form-select" name="lead_status">
+              {% for s in C.LEAD_STATUSES if s != 'converted' %}
+                <option value="{{ s }}" {% if record.lead_status == s %}selected{% endif %}>{{ s|label }}</option>
+              {% endfor %}
+            </select>
+            <button class="btn btn-outline-primary">Update</button>
+          </form>
+        </div>
+      </div>
+      <div class="card shadow-sm border-success">
+        <div class="card-header">Convert to client</div>
+        <div class="card-body">
+          {% if record.lead_status == 'lost' %}
+            <p class="text-muted mb-0">A lost lead cannot be converted. Change its status first.</p>
+          {% else %}
+            <p class="small text-muted">The same record becomes a client and gets a client code. Nothing is re-typed.</p>
+            <form method="post" action="{{ url_for('clients.convert', client_id=record.id) }}">
+              {% if duplicates|selectattr('stage', 'equalto', 'client')|list %}
+                <div class="form-check mb-2">
+                  <input class="form-check-input" type="checkbox" id="confirm_not_duplicate" name="confirm_not_duplicate" value="1">
+                  <label class="form-check-label" for="confirm_not_duplicate">I have checked: this is not an existing client.</label>
+                </div>
+              {% endif %}
+              <button class="btn btn-success w-100">Convert to client</button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+    {% else %}
+      <div class="card shadow-sm">
+        <div class="card-header">Start work for this client</div>
+        <div class="card-body d-grid gap-2">
+          <a class="btn btn-primary" href="{{ url_for('engagements.new', client_id=record.id) }}">+ New engagement</a>
+          <a class="btn btn-outline-primary" href="{{ url_for('tax.new', client_id=record.id) }}">+ Add tax deadline</a>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if record.stage == 'client' %}
+  <div class="card shadow-sm mt-3">
+    <div class="card-header">Engagements</div>
+    <table class="table mb-0">
+      <thead class="table-light">
+        <tr><th>Code</th><th>Type</th><th>Title</th><th>Manager</th><th>Deadline</th><th>Budget</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for e in record.engagements %}
+          <tr>
+            <td><a href="{{ url_for('engagements.detail', engagement_id=e.id) }}">{{ e.code }}</a></td>
+            <td>{{ e.type|label }}</td>
+            <td>{{ e.title or '' }}</td>
+            <td>{{ e.manager.name }}</td>
+            <td>{{ e.deadline|d }}{% if e.deadline < today and e.status != 'completed' %} <span class="badge text-bg-danger">Overdue</span>{% endif %}</td>
+            <td>{{ e.budgeted_hours|h }}</td>
+            <td>{{ e.status|label }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="text-muted text-center">No engagements yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card shadow-sm mt-3">
+    <div class="card-header">Tax deadlines</div>
+    <table class="table mb-0">
+      <thead class="table-light">
+        <tr><th>Title</th><th>Due</th><th>Responsible</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for t in record.tax_deadlines %}
+          <tr>
+            <td><a href="{{ url_for('tax.detail', deadline_id=t.id) }}">{{ t.title }}</a></td>
+            <td>{{ t.due_date|d }}
+              {% if t.status == 'pending' and t.due_date < today %}<span class="badge text-bg-danger">Overdue</span>{% endif %}</td>
+            <td>{{ t.responsible.name }}</td>
+            <td>{{ t.status|label }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4" class="text-muted text-center">No tax deadlines yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+{% endblock %}

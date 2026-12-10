@@ -1,0 +1,15 @@
+{# Possible-duplicate list. Expects `duplicates`. #}
+{% if duplicates %}
+  <div class="alert alert-warning">
+    <strong>Possible duplicate{{ 's' if duplicates|length > 1 }}:</strong>
+    <ul class="mb-0">
+      {% for d in duplicates %}
+        <li>
+          <a href="{{ url_for('clients.detail', client_id=d.id) }}" target="_blank">{{ d.display_name }}</a>
+          <span class="badge text-bg-{{ 'success' if d.stage == 'client' else 'info' }}">{{ d.stage }}</span>
+          <span class="small text-muted">– {{ d.duplicate_reasons|join(', ') }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+{% endif %}

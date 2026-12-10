@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% set editing = record is not none %}
+{% block title %}{{ 'Edit ' ~ record.company_name if editing else 'New lead' }}{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">{{ 'Edit details' if editing else 'New lead' }}</h1>
+
+{% include "clients/_duplicates.html" %}
+
+<form method="post" class="card shadow-sm">
+  <div class="card-body row g-3">
+    <div class="col-md-8">
+      <label class="form-label" for="company_name">Company name *</label>
+      <input class="form-control" id="company_name" name="company_name" required maxlength="200"
+             value="{{ data.company_name or '' }}">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="registration_no">Registration no. (SSM)</label>
+      <input class="form-control" id="registration_no" name="registration_no" maxlength="30"
+             value="{{ data.registration_no or '' }}">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="contact_name">Contact person</label>
+      <input class="form-control" id="contact_name" name="contact_name" maxlength="100"
+             value="{{ data.contact_name or '' }}">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="contact_email">Contact email</label>
+      <input class="form-control" id="contact_email" name="contact_email" type="email" maxlength="120"
+             value="{{ data.contact_email or '' }}">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="contact_phone">Contact phone</label>
+      <input class="form-control" id="contact_phone" name="contact_phone" maxlength="30"
+             value="{{ data.contact_phone or '' }}">
+    </div>
+    <div class="col-12">
+      <label class="form-label" for="address">Address</label>
+      <textarea class="form-control" id="address" name="address" rows="2">{{ data.address or '' }}</textarea>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="industry">Industry</label>
+      <input class="form-control" id="industry" name="industry" maxlength="100" value="{{ data.industry or '' }}">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="tax_file_no">Tax file no.</label>
+      <input class="form-control" id="tax_file_no" name="tax_file_no" maxlength="30" value="{{ data.tax_file_no or '' }}">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="lead_source">Lead source</label>
+      <select class="form-select" id="lead_source" name="lead_source">
+        <option value="">–</option>
+        {% for s in C.LEAD_SOURCES %}
+          <option value="{{ s }}" {% if data.lead_source == s %}selected{% endif %}>{{ s|label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="commencement_date">Commencement date</label>
+      <input class="form-control" id="commencement_date" name="commencement_date" type="date"
+             value="{{ data.commencement_date.isoformat() if data.commencement_date else '' }}">
+      <div class="form-text">Used by tax-deadline rules.</div>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="fye_month">Financial year end (month)</label>
+      <select class="form-select" id="fye_month" name="fye_month">
+        <option value="">–</option>
+        {% for m in range(1, 13) %}
+          <option value="{{ m }}" {% if data.fye_month == m %}selected{% endif %}>
+            {{ ['January','February','March','April','May','June','July','August','September','October','November','December'][m-1] }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12">
+      <label class="form-label" for="notes">Notes</label>
+      <textarea class="form-control" id="notes" name="notes" rows="2">{{ data.notes or '' }}</textarea>
+    </div>
+    {% if duplicates %}
+      <div class="col-12">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="confirm_not_duplicate" name="confirm_not_duplicate" value="1">
+          <label class="form-check-label" for="confirm_not_duplicate">I have checked: this is not a duplicate.</label>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+  <div class="card-footer d-flex gap-2">
+    <button class="btn btn-primary" type="submit">{{ 'Save' if editing else 'Create lead' }}</button>
+    <a class="btn btn-outline-secondary"
+       href="{{ url_for('clients.detail', client_id=record.id) if editing else url_for('clients.index') }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}
