@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h2>Timesheet — Week of {{ week_start.isoformat() }}</h2>
+    <span class="badge bg-{{ 'success' if ts.status == 'approved' else ('warning text-dark' if ts.status == 'submitted' else ('danger' if ts.status == 'rejected' else 'secondary')) }}">
+      Status: {{ ts.status | upper }}
+    </span>
+    <span class="ms-2 fw-bold">Total: {{ "%.1f"|format(total_hours) }}h</span>
+  </div>
+  <a href="{{ url_for('timesheets.index') }}" class="btn btn-outline-secondary btn-sm">&laquo; All My Timesheets</a>
+</div>
+
+{% if ts.review_comment %}
+<div class="alert alert-info"><strong>Reviewer Note:</strong> {{ ts.review_comment }}</div>
+{% endif %}
+
+{% if editable %}
+<div class="card mb-4">
+  <div class="card-header fw-bold">Log Engagement Hours</div>
+  <div class="card-body">
+    {% if eligible_engagements %}
+    <form method="post" class="row g-2">
+      <input type="hidden" name="week_start" value="{{ week_start.isoformat() }}">
+      <div class="col-md-4">
+        <label class="form-label">Engagement</label>
+        <select name="engagement_id" class="form-select" required>
+          {% for e in eligible_engagements %}
+          <option value="{{ e.id }}">{{ e.code }} - {{ e.client.company_name }} ({{ e.title }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Work Date</label>
+        <input type="date" name="work_date" class="form-control" value="{{ default_date }}" min="{{ week_days[0].isoformat() }}" max="{{ week_days[6].isoformat() }}" required>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Hours</label>
+        <input type="number" step="0.5" min="0.5" max="24" name="hours" class="form-control" placeholder="8.0" required>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Description</label>
+        <input type="text" name="description" class="form-control" placeholder="Work performed">
+      </div>
+      <div class="col-12 mt-3">
+        <button type="submit" class="btn btn-primary">Add Entry</button>
+      </div>
+    </form>
+    {% else %}
+    <p class="text-muted mb-0">You are not currently assigned to any engagements.</p>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card mb-3">
+  <div class="card-header fw-bold">Logged Entries</div>
+  <div class="table-responsive">
+    <table class="table table-bordered align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Date</th>
+          <th>Engagement</th>
+          <th>Client</th>
+          <th>Hours</th>
+          <th>Description</th>
+          {% if editable %}<th>Action</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in ts.entries %}
+        <tr>
+          <td>{{ entry.work_date.isoformat() }}</td>
+          <td>{{ entry.engagement.code }} - {{ entry.engagement.title }}</td>
+          <td>{{ entry.engagement.client.company_name }}</td>
+          <td>{{ "%.1f"|format(entry.hours) }}h</td>
+          <td>{{ entry.description or '-' }}</td>
+          {% if editable %}
+          <td>
+            <form method="post" class="d-inline">
+              <input type="hidden" name="action" value="delete_entry">
+              <input type="hidden" name="entry_id" value="{{ entry.id }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="{{ 6 if editable else 5 }}" class="text-center text-muted py-3">No entries recorded for this week.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if editable and ts.entries %}
+<form method="post" action="{{ url_for('timesheets.submit', ts_id=ts.id) }}">
+  <button type="submit" class="btn btn-success">Submit Timesheet for Manager Review</button>
+</form>
+{% endif %}
+{% endblock %}

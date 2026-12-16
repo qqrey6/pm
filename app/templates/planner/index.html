@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2>Staff Planner</h2>
+  <div>
+    <a href="{{ url_for('planner.index', week=prev_week) }}" class="btn btn-outline-secondary btn-sm">&laquo; Prev Week</a>
+    <span class="mx-2 fw-bold">Starting {{ base_week.isoformat() }}</span>
+    <a href="{{ url_for('planner.index', week=next_week) }}" class="btn btn-outline-secondary btn-sm">Next Week &raquo;</a>
+  </div>
+</div>
+
+{% if over_list %}
+<div class="alert alert-warning">
+  <strong>Over-Allocation Alerts (Current &amp; Next 4 Weeks):</strong>
+  <ul class="mb-0 mt-1">
+    {% for item in over_list %}
+    <li>{{ item.user.name }} — Week of {{ item.week_start.isoformat() }}: <strong>{{ "%.1f"|format(item.allocated) }}h</strong> allocated / {{ "%.1f"|format(item.available) }}h available</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="card mb-4">
+  <div class="card-header fw-bold">Weekly Capacity vs. Allocated Hours</div>
+  <div class="table-responsive">
+    <table class="table table-bordered align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Staff / Role</th>
+          {% for wk in weeks %}
+          <th>Week of {{ wk.isoformat() }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in grid %}
+        {% set any_over = row.cells | selectattr('over') | list | length > 0 %}
+        <tr class="{{ 'table-danger' if any_over else '' }}">
+          <td>
+            <strong>{{ row.user.name }}</strong><br>
+            <small class="text-muted text-capitalize">{{ row.user.role }}</small>
+          </td>
+          {% for cell in row.cells %}
+          <td class="{{ 'bg-danger-subtle text-danger fw-bold' if cell.over else '' }}">
+            <div>{{ "%.1f"|format(cell.allocated) }}h / {{ "%.1f"|format(cell.available) }}h</div>
+            {% if cell.over %}
+            <span class="badge bg-danger">Over-allocated</span>
+            {% endif %}
+            {% if cell.items %}
+            <ul class="list-unstyled small mb-0 mt-1 text-dark fw-normal">
+              {% for item in cell.items %}
+              <li>&bull; {{ item.engagement.code }} ({{ item.engagement.client.company_name }}): {{ "%.1f"|format(item.hours) }}h</li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if can_edit %}
+<div class="row g-3">
+  <div class="col-md-7">
+    <div class="card">
+      <div class="card-header fw-bold">Allocate Staff Hours</div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('planner.allocate') }}" class="row g-2">
+          <div class="col-md-6">
+            <label class="form-label">Staff Member</label>
+            <select name="user_id" class="form-select" required>
+              {% for u in users %}
+              <option value="{{ u.id }}">{{ u.name }} ({{ u.role }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Engagement</label>
+            <select name="engagement_id" class="form-select" required>
+              {% for e in engagements %}
+              <option value="{{ e.id }}">{{ e.code }} - {{ e.client.company_name }} ({{ e.title }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Week Starting (Monday)</label>
+            <select name="week_start" class="form-select" required>
+              {% for wk in weeks %}
+              <option value="{{ wk.isoformat() }}">{{ wk.isoformat() }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Hours</label>
+            <input type="number" step="0.5" min="0.5" name="hours" class="form-control" placeholder="e.g. 10" required>
+          </div>
+          <div class="col-12 mt-3">
+            <button type="submit" class="btn btn-primary">Save Allocation</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-5">
+    <div class="card">
+      <div class="card-header fw-bold">Override Weekly Availability</div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('planner.set_availability') }}" class="row g-2">
+          <div class="col-12">
+            <label class="form-label">Staff Member</label>
+            <select name="user_id" class="form-select" required>
+              {% for u in users %}
+              <option value="{{ u.id }}">{{ u.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Week Starting</label>
+            <select name="week_start" class="form-select" required>
+              {% for wk in weeks %}
+              <option value="{{ wk.isoformat() }}">{{ wk.isoformat() }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Available Hours</label>
+            <input type="number" step="0.5" min="0" name="available_hours" class="form-control" value="40" required>
+          </div>
+          <div class="col-12">
+            <label class="form-label">Note (e.g. Annual leave)</label>
+            <input type="text" name="note" class="form-control" placeholder="Optional note">
+          </div>
+          <div class="col-12 mt-3">
+            <button type="submit" class="btn btn-outline-primary">Update Availability</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

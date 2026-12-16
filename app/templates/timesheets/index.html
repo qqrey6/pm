@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2>My Timesheets</h2>
+  <a href="{{ url_for('timesheets.edit_week', week=current_week) }}" class="btn btn-primary">Open Current Week ({{ current_week }})</a>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Week Starting</th>
+          <th>Total Hours</th>
+          <th>Status</th>
+          <th>Submitted At</th>
+          <th>Reviewed By</th>
+          <th>Review Comment</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ts in timesheets %}
+        {% set total = ts.entries | sum(attribute='hours') %}
+        <tr>
+          <td><strong>{{ ts.week_start.isoformat() }}</strong></td>
+          <td>{{ "%.1f"|format(total) }}h</td>
+          <td>
+            {% if ts.status == 'approved' %}
+              <span class="badge bg-success">Approved</span>
+            {% elif ts.status == 'submitted' %}
+              <span class="badge bg-warning text-dark">Submitted</span>
+            {% elif ts.status == 'rejected' %}
+              <span class="badge bg-danger">Rejected</span>
+            {% else %}
+              <span class="badge bg-secondary">Draft</span>
+            {% endif %}
+          </td>
+          <td>{{ ts.submitted_at.strftime('%Y-%m-%d %H:%M') if ts.submitted_at else '-' }}</td>
+          <td>{{ ts.reviewed_by.name if ts.reviewed_by else '-' }}</td>
+          <td>{{ ts.review_comment or '-' }}</td>
+          <td>
+            <a href="{{ url_for('timesheets.edit_week', week=ts.week_start.isoformat()) }}" class="btn btn-sm btn-outline-primary">
+              {{ 'Edit' if ts.status in ('draft', 'rejected') else 'View' }}
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="text-center text-muted py-3">No timesheets yet. Click "Open Current Week" to start logging hours.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
