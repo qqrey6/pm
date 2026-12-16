@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "tax/_macros.html" import unverified_banner, state_badge with context %}
+{% block title %}{{ d.title }} – AuditFlow{% endblock %}
+{% block content %}
+<a href="{{ url_for('tax.index') }}" class="small">&larr; Tax deadlines</a>
+<h1 class="h3 mt-2">{{ d.title }} {{ state_badge(d) }}</h1>
+{% if d.rule %}{{ unverified_banner() }}{% endif %}
+
+<dl class="row" style="max-width: 760px">
+  <dt class="col-sm-4">Client</dt>
+  <dd class="col-sm-8"><a href="{{ url_for('clients.detail', client_id=d.client_id) }}">{{ d.client.company_name }}</a> <span class="badge bg-secondary">{{ d.client.client_code }}</span></dd>
+  <dt class="col-sm-4">Due date</dt><dd class="col-sm-8">{{ d.due_date.strftime('%d %b %Y') }}</dd>
+  <dt class="col-sm-4">Rule</dt>
+  <dd class="col-sm-8">{% if d.rule %}<code>{{ d.rule.code }}</code> {{ d.rule.name }}{% else %}Manual deadline{% endif %}</dd>
+  <dt class="col-sm-4">Responsible</dt><dd class="col-sm-8">{{ d.responsible.name }}</dd>
+  <dt class="col-sm-4">Linked engagement</dt>
+  <dd class="col-sm-8">{% if d.engagement_id %}<a href="{{ url_for('engagements.detail', engagement_id=d.engagement_id) }}">{{ d.engagement.code if d.engagement else d.engagement_id }}</a>{% else %}—{% endif %}</dd>
+  <dt class="col-sm-4">Status</dt><dd class="col-sm-8">{{ d.status }}</dd>
+  {% if d.status == "completed" %}
+  <dt class="col-sm-4">Completed</dt><dd class="col-sm-8">{{ d.completed_at.strftime('%d %b %Y %H:%M') if d.completed_at }}{% if d.completed_by %} by {{ d.completed_by.name }}{% endif %}</dd>
+  <dt class="col-sm-4">Evidence</dt><dd class="col-sm-8">{{ d.evidence_note }}</dd>
+  {% endif %}
+</dl>
+
+{% if d.status == "pending" %}
+  {% if can_complete %}
+  <div class="card" style="max-width: 760px"><div class="card-body">
+    <h2 class="h6">Mark as completed</h2>
+    <form method="post" action="{{ url_for('tax.complete', deadline_id=d.id) }}">
+      <label class="form-label">Completion evidence <span class="text-danger">*</span></label>
+      {# No "required" attribute on purpose: the server must reject blank evidence (test T09). #}
+      <textarea name="evidence_note" class="form-control mb-2" rows="2"
+        placeholder="e.g. e-Filing acknowledgement ref SIM-0002 (synthetic)"></textarea>
+      <button class="btn btn-success">Mark completed</button>
+    </form>
+  </div></div>
+  {% else %}
+  <p class="text-muted">Only {{ d.responsible.name }} or a manager/partner can mark this deadline as completed.</p>
+  {% endif %}
+{% endif %}
+{% endblock %}

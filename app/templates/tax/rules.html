@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "tax/_macros.html" import unverified_banner with context %}
+{% block title %}Tax rules – AuditFlow{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Tax date rules (configurable)</h1>
+{{ unverified_banner() }}
+<p class="small text-muted">Due date = base date + offset months + offset days. Changing a rule affects
+new deadlines only; saved deadlines keep their dates.</p>
+<table class="table table-sm align-middle">
+  <thead><tr><th>Code</th><th>Name</th><th>Base date</th><th class="text-end">+ Months</th><th class="text-end">+ Days</th><th>Active</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rules %}
+  <tr class="{% if not r.is_active %}text-muted{% endif %}">
+    <td><code>{{ r.code }}</code></td>
+    <td>{{ r.name }}<div class="small text-muted">{{ r.description or '' }}</div></td>
+    <td>{{ r.base_date_type }}</td>
+    <td class="text-end">{{ r.offset_months }}</td>
+    <td class="text-end">{{ r.offset_days }}</td>
+    <td>{% if r.is_active %}<span class="badge bg-success">Yes</span>{% else %}<span class="badge bg-secondary">No</span>{% endif %}</td>
+    <td>{% if can_edit %}<a class="btn btn-outline-primary btn-sm" href="{{ url_for('tax.edit_rule', rule_id=r.id) }}">Edit</a>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

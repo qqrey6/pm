@@ -1,0 +1,14 @@
+{# Shared bits for tax pages (owner: C) #}
+{% macro unverified_banner() -%}
+<div class="alert alert-warning border-2 border-warning fw-semibold" role="alert">
+  &#9888; {{ UNVERIFIED_LABEL }}. Dates are simulated for the prototype and must be checked before real use.
+</div>
+{%- endmacro %}
+
+{% macro state_badge(d) -%}
+{% set s = deadline_state(d) %}
+{% if s == "completed" %}<span class="badge bg-success">Completed</span>
+{% elif s == "overdue" %}<span class="badge bg-danger">Overdue {{ -days_until(d) }}d</span>
+{% elif s == "upcoming" %}<span class="badge bg-warning text-dark">Due in {{ days_until(d) }}d</span>
+{% else %}<span class="badge bg-secondary">Due in {{ days_until(d) }}d</span>{% endif %}
+{%- endmacro %}

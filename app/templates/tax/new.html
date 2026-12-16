@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from "tax/_macros.html" import unverified_banner with context %}
+{% block title %}Add tax deadline – AuditFlow{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Add tax deadline</h1>
+{{ unverified_banner() }}
+
+{% if client %}
+<div class="card mb-3"><div class="card-body py-2">
+  <div class="small text-muted">Client (read-only, from the single client record)</div>
+  <strong>{{ client.company_name }}</strong> <span class="badge bg-secondary">{{ client.client_code }}</span><br>
+  <span class="small">Reg no: {{ client.registration_no or '—' }} ·
+  Commencement: {{ client.commencement_date.strftime('%d %b %Y') if client.commencement_date else '—' }} ·
+  FYE month: {{ client.fye_month or '—' }}</span>
+</div></div>
+{% endif %}
+
+{% if calc_note %}<div class="alert alert-info py-2">{{ calc_note }}</div>{% endif %}
+
+<form method="post" action="{{ url_for('tax.new') }}" class="row g-3" style="max-width: 760px">
+  <div class="col-md-8">
+    <label class="form-label">Client</label>
+    {# Single-source: clients are only chosen from a dropdown, never typed in. #}
+    <select name="client_id" class="form-select" required>
+      <option value="">— choose a client —</option>
+      {% for c in clients %}
+      <option value="{{ c.id }}" {% if c.id == form.client_id %}selected{% endif %}>{{ c.client_code }} · {{ c.company_name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-4">
+    <label class="form-label">Year of assessment</label>
+    <input type="number" name="year" class="form-control" value="{{ form.year }}" min="2000" max="2100">
+    <div class="form-text">Used by basis-period rules only.</div>
+  </div>
+
+  <div class="col-md-8">
+    <label class="form-label">Rule (optional)</label>
+    <select name="rule_id" class="form-select">
+      <option value="">— manual deadline (no rule) —</option>
+      {% for r in rules %}
+      <option value="{{ r.id }}" {% if r.id == form.rule_id %}selected{% endif %}>{{ r.code }} · {{ r.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-4 d-flex align-items-end">
+    {# Re-loads this page with GET so the server calculates the date. No JavaScript needed. #}
+    <button type="submit" name="calculate" value="1" formmethod="get" formnovalidate
+            formaction="{{ url_for('tax.new') }}" class="btn btn-outline-primary w-100">Calculate due date</button>
+  </div>
+
+  <div class="col-12">
+    <label class="form-label">Title</label>
+    <input type="text" name="title" class="form-control" value="{{ form.title }}" maxlength="200" required>
+  </div>
+  <div class="col-md-4">
+    <label class="form-label">Due date</label>
+    <input type="date" name="due_date" class="form-control" value="{{ form.due_date }}" required>
+  </div>
+  <div class="col-md-4">
+    <label class="form-label">Responsible employee</label>
+    <select name="responsible_user_id" class="form-select" required>
+      <option value="">— choose —</option>
+      {% for u in users %}
+      <option value="{{ u.id }}" {% if u.id == form.responsible_user_id %}selected{% endif %}>{{ u.name }} ({{ u.role }})</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-4">
+    <label class="form-label">Linked engagement (optional)</label>
+    <select name="engagement_id" class="form-select">
+      <option value="">— none —</option>
+      {% for e in engagements %}
+      <option value="{{ e.id }}" {% if e.id == form.engagement_id %}selected{% endif %}>{{ e.code }} · {{ e.type }} · {{ e.title or '' }}</option>
+      {% endfor %}
+    </select>
+    {% if not client %}<div class="form-text">Choose a client and click Calculate to list its engagements.</div>{% endif %}
+  </div>
+
+  <div class="col-12">
+    <button type="submit" name="save" value="1" class="btn btn-primary">Save deadline</button>
+    <a href="{{ url_for('tax.index') }}" class="btn btn-link">Cancel</a>
+  </div>
+</form>
+{% endblock %}
