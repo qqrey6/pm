@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <a href="{{ url_for('engagements.index') }}" class="text-decoration-none">&larr; Back to Engagements</a>
+        <h2 class="mt-1 mb-0">
+            {{ engagement.code }} — {{ engagement.title }}
+            <span class="badge bg-info text-dark fs-6">{{ engagement.status | replace('_', ' ') | title }}</span>
+            {% if is_overdue %}<span class="badge bg-danger fs-6">Overdue</span>{% endif %}
+            {% if is_over_budget %}<span class="badge bg-warning text-dark fs-6">Over budget</span>{% endif %}
+        </h2>
+    </div>
+    <a href="{{ url_for('engagements.edit', engagement_id=engagement.id) }}" class="btn btn-outline-primary">Edit Engagement</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="card h-100 shadow-sm">
+            <div class="card-header fw-semibold">Engagement & Single-Source Client Info</div>
+            <div class="card-body">
+                <p class="mb-1"><strong>Client:</strong>
+                    <a href="{{ url_for('clients.detail', client_id=engagement.client.id) }}">
+                        {{ engagement.client.client_code }} - {{ engagement.client.company_name }}
+                    </a>
+                </p>
+                <p class="mb-1"><strong>SSM / Tax No:</strong> {{ engagement.client.registration_no or '-' }} / {{ engagement.client.tax_file_no or '-' }}</p>
+                <p class="mb-1"><strong>Type & FY:</strong> {{ engagement.type | title }} (FY {{ engagement.financial_year }})</p>
+                <p class="mb-1"><strong>Manager:</strong> {{ engagement.manager.name }}</p>
+                <p class="mb-0"><strong>Timeline:</strong> {{ engagement.start_date }} to <strong>{{ engagement.deadline }}</strong></p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card h-100 shadow-sm">
+            <div class="card-header fw-semibold">Budget & Time Costing</div>
+            <div class="card-body">
+                <p class="mb-1"><strong>Budgeted Hours:</strong> {{ "%.1f"|format(engagement.budgeted_hours) }}h</p>
+                <p class="mb-1"><strong>Actual Approved Hours:</strong> {{ "%.1f"|format(summary.actual_hours) }}h</p>
+                <p class="mb-1"><strong>Variance:</strong>
+                    <span class="{% if is_over_budget %}text-danger fw-bold{% else %}text-success{% endif %}">
+                        {{ "%+.1f"|format(summary.variance_hours) }}h
+                    </span>
+                </p>
+                <p class="mb-0"><strong>Actual Cost:</strong> RM {{ "%.2f"|format(summary.actual_cost) }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-header fw-semibold">Assigned Staff</div>
+            <div class="card-body">
+                <ul class="list-group mb-3">
+                    {% for u in engagement.staff %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>{{ u.name }} <small class="text-muted">({{ u.role }})</small></span>
+                            <form method="POST" action="{{ url_for('engagements.unassign', engagement_id=engagement.id, user_id=u.id) }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                            </form>
+                        </li>
+                    {% else %}
+                        <li class="list-group-item text-muted">No staff assigned yet.</li>
+                    {% endfor %}
+                </ul>
+
+                <form method="POST" action="{{ url_for('engagements.assign', engagement_id=engagement.id) }}" class="d-flex gap-2">
+                    <select name="user_id" class="form-select" required>
+                        <option value="">-- Select active staff/manager --</option>
+                        {% for u in available_users %}
+                            <option value="{{ u.id }}">{{ u.name }} ({{ u.role }})</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-primary">Assign</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-header fw-semibold">Related Tax Deadlines</div>
+            <div class="card-body">
+                {% if related_deadlines %}
+                    <ul class="list-group">
+                        {% for d in related_deadlines %}
+                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                <a href="{{ url_for('tax.detail', deadline_id=d.id) }}">{{ d.title }}</a>
+                                <span class="badge {% if d.status == 'completed' %}bg-success{% else %}bg-secondary{% endif %}">
+                                    Due {{ d.due_date }} ({{ d.status }})
+                                </span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="text-muted mb-0">No tax deadlines linked to this client yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{{ url_for('engagements.index') }}" class="text-decoration-none">&larr; Back to Engagements</a>
+    <h2 class="mt-2">{{ 'New Engagement' if mode == 'new' else 'Edit Engagement ' ~ engagement.code }}</h2>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <form method="POST">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Client (Single-Source) *</label>
+                    <select name="client_id" id="clientSelect" class="form-select" required onchange="updateClientCard()">
+                        <option value="">-- Select a converted client --</option>
+                        {% for c in clients %}
+                            <option value="{{ c.id }}"
+                                    data-code="{{ c.client_code or '' }}"
+                                    data-reg="{{ c.registration_no or '-' }}"
+                                    data-tax="{{ c.tax_file_no or '-' }}"
+                                    data-contact="{{ c.contact_name or '-' }}"
+                                    data-email="{{ c.contact_email or '-' }}"
+                                    {% if preselected_client_id == c.id %}selected{% endif %}>
+                                {{ c.client_code }} - {{ c.company_name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Client Profile (Read-only)</label>
+                    <div id="clientInfoCard" class="p-2 bg-light border rounded small">
+                        Select a client to view reused client details.
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Type *</label>
+                    <select name="type" class="form-select" required>
+                        {% for t in types %}
+                            <option value="{{ t }}" {% if engagement and engagement.type == t %}selected{% endif %}>
+                                {{ t | title }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Engagement Title *</label>
+                    <input type="text" name="title" class="form-control"
+                           value="{{ engagement.title if engagement else '' }}"
+                           placeholder="e.g. Statutory audit FY2026" required>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Financial Year *</label>
+                    <input type="number" name="financial_year" class="form-control"
+                           value="{{ engagement.financial_year if engagement else 2026 }}" required>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Manager *</label>
+                    <select name="manager_id" class="form-select" required>
+                        {% for m in managers %}
+                            <option value="{{ m.id }}" {% if engagement and engagement.manager_id == m.id %}selected{% endif %}>
+                                {{ m.name }} ({{ m.role }})
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Start Date *</label>
+                    <input type="date" name="start_date" class="form-control"
+                           value="{{ engagement.start_date.isoformat() if engagement else default_date }}" required>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Deadline *</label>
+                    <input type="date" name="deadline" class="form-control"
+                           value="{{ engagement.deadline.isoformat() if engagement else '' }}" required>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Budgeted Hours *</label>
+                    <input type="number" step="0.5" min="0.5" name="budgeted_hours" class="form-control"
+                           value="{{ engagement.budgeted_hours if engagement else '' }}" required>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Status *</label>
+                    <select name="status" class="form-select" required>
+                        {% for st in statuses %}
+                            <option value="{{ st }}"
+                                    {% if engagement and engagement.status == st %}selected{% elif not engagement and st == 'planned' %}selected{% endif %}>
+                                {{ st | replace('_', ' ') | title }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                {% if mode == 'new' %}
+                <div class="col-md-12">
+                    <label class="form-label fw-semibold">Assign Staff (Optional, Ctrl/Cmd for multiple)</label>
+                    <select name="staff_ids" class="form-select" multiple size="4">
+                        {% for u in staff_users %}
+                            <option value="{{ u.id }}">{{ u.name }} ({{ u.role }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Save Engagement</button>
+                <a href="{{ url_for('engagements.index') }}" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function updateClientCard() {
+    const sel = document.getElementById("clientSelect");
+    const opt = sel.options[sel.selectedIndex];
+    const card = document.getElementById("clientInfoCard");
+    if (!opt || !opt.value) {
+        card.textContent = "Select a client to view reused client details.";
+        return;
+    }
+    card.innerHTML = `<strong>${opt.dataset.code}</strong> | SSM: ${opt.dataset.reg} | Tax: ${opt.dataset.tax}<br>` +
+                     `Contact: ${opt.dataset.contact} (${opt.dataset.email})`;
+}
+document.addEventListener("DOMContentLoaded", updateClientCard);
+</script>
+{% endblock %}
