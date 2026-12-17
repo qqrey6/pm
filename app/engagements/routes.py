@@ -114,7 +114,8 @@ def new():
             db.session.commit()
 
             for uid in staff_ids:
-                eng_service.assign_staff(engagement.id, uid)
+                if uid != manager.id:   # the manager is stored in manager_id, not as staff
+                    eng_service.assign_staff(engagement.id, uid)
 
             flash(f"Engagement {engagement.code} created.", "success")
             return redirect(url_for("engagements.detail", engagement_id=engagement.id))
@@ -252,6 +253,8 @@ def assign(engagement_id: int):
     user = db.session.get(User, user_id) if user_id else None
     if not user or not user.is_active:
         flash("Invalid active staff member selected.", "danger")
+    elif user.id == engagement.manager_id:
+        flash(f"{user.name} is already the engagement manager.", "warning")
     else:
         eng_service.assign_staff(engagement.id, user.id)
         flash(f"{user.name} assigned to {engagement.code}.", "success")
