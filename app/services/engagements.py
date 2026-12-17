@@ -1,6 +1,6 @@
 from datetime import datetime
 from app import db
-from app.models import Engagement, User
+from app.models import Engagement, EngagementStaff, User
 from app.constants import ENGAGEMENT_STATUSES
 from app.services import common
 
@@ -37,26 +37,32 @@ def generate_engagement_code() -> str:
 
 
 def assign_staff(engagement_id: int, user_id: int) -> None:
-    """将员工指派到 engagement（幂等操作：已指派过则什么都不做；D 的 planner 也会调用）"""
+    """将员工指派到 engagement（幂等：已指派过则什么都不做；D 的 planner 也会调用）。
+
+    Engagement.staff 是 viewonly 关系（PLAN 6），所以直接写 engagement_staff 表。
+    """
     engagement = db.session.get(Engagement, engagement_id)
     user = db.session.get(User, user_id)
     if not engagement or not user:
         return
-    # ASSUMPTION: models.py 中 Engagement.staff 通过 secondary='engagement_staff' 关联到 User
-    if user not in engagement.staff:
-        engagement.staff.append(user)
+    exists = EngagementStaff.query.filter_by(
+        engagement_id=engagement_id, user_id=user_id).first()
+    if exists is None:
+        db.session.add(EngagementStaff(engagement_id=engagement_id, user_id=user_id))
         db.session.commit()
+        db.session.expire(engagement, ["staff", "staff_links"])
 
 
 def unassign_staff(engagement_id: int, user_id: int) -> None:
     """从 engagement 移除已指派的员工"""
-    engagement = db.session.get(Engagement, engagement_id)
-    user = db.session.get(User, user_id)
-    if not engagement or not user:
-        return
-    if user in engagement.staff:
-        engagement.staff.remove(user)
+    link = EngagementStaff.query.filter_by(
+        engagement_id=engagement_id, user_id=user_id).first()
+    if link is not None:
+        db.session.delete(link)
         db.session.commit()
+        engagement = db.session.get(Engagement, engagement_id)
+        if engagement is not None:
+            db.session.expire(engagement, ["staff", "staff_links"])
 
 
 def is_overdue(e: Engagement) -> bool:

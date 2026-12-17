@@ -1,25 +1,58 @@
-"""Staff-planner services (PLAN.md 8.5). Owner: D.
-
-STUBS from A's skeleton: the signatures are the contract other modules call.
-D replaces the bodies; do not rename functions or change their arguments.
-"""
-
-
-def available_hours(user_id, week_start) -> float:
-    """availability row for that week if any, else users.weekly_capacity_hours."""
-    return 40.0  # TODO(D)
+from datetime import date, timedelta
+from sqlalchemy import func
+from app import db
+from app.models import User, Availability, Allocation
+from app.services import common
 
 
-def allocated_hours(user_id, week_start) -> float:
-    """Sum of allocations.hours for that user and week."""
-    return 0.0  # TODO(D)
+def available_hours(user_id: int, week_start: date) -> float:
+    """有 availability 记录就用它，否则用 weekly_capacity_hours"""
+    avail = Availability.query.filter_by(user_id=user_id, week_start=week_start).first()
+    if avail is not None:
+        return float(avail.available_hours)
+    user = db.session.get(User, user_id)
+    return float(user.weekly_capacity_hours) if user else 0.0
 
 
-def is_over_allocated(user_id, week_start) -> bool:
-    return False  # TODO(D)
+def allocated_hours(user_id: int, week_start: date) -> float:
+    """该周所有 allocations.hours 的总和"""
+    total = (
+        db.session.query(func.coalesce(func.sum(Allocation.hours), 0.0))
+        .filter_by(user_id=user_id, week_start=week_start)
+        .scalar()
+    )
+    return float(total or 0.0)
 
 
-def list_over_allocations(week_start=None) -> list:
-    """No week_start: this week and the next 4.
-    Items: {"user": User, "week_start": date, "allocated": float, "available": float}."""
-    return []  # TODO(D)
+def is_over_allocated(user_id: int, week_start: date) -> bool:
+    """allocated > available"""
+    return allocated_hours(user_id, week_start) > available_hours(user_id, week_start)
+
+
+def list_over_allocations(week_start: date | None = None) -> list[dict]:
+    """
+    不传 week_start 时，检查本周和未来 4 周（共 5 周）。
+    每项格式：{"user": User, "week_start": date, "allocated": float, "available": float}
+    """
+    if week_start is not None:
+        weeks = [common.week_start(week_start)]
+    else:
+        w0 = common.week_start(common.today())
+        weeks = [w0 + timedelta(weeks=i) for i in range(5)]
+
+    active_users = User.query.filter_by(is_active=True).order_by(User.id).all()
+    results = []
+    for wk in weeks:
+        for u in active_users:
+            alloc = allocated_hours(u.id, wk)
+            avail = available_hours(u.id, wk)
+            if alloc > avail:
+                results.append(
+                    {
+                        "user": u,
+                        "week_start": wk,
+                        "allocated": alloc,
+                        "available": avail,
+                    }
+                )
+    return results

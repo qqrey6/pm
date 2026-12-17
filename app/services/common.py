@@ -22,12 +22,14 @@ def week_start(d: date) -> date:
 
 def current_user():
     """The user picked on /switch-user, or None."""
-    if "current_user" not in g:
-        uid = session.get("user_id")
+    uid = session.get("user_id")
+    # Cache per request, keyed on the session's user id so a switch is never missed.
+    if g.get("current_user_id", object()) != uid:
         user = db.session.get(User, uid) if uid else None
         if user is not None and not user.is_active:
             user = None
         g.current_user = user
+        g.current_user_id = uid
     return g.current_user
 
 

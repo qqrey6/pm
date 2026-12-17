@@ -71,7 +71,7 @@ def new_lead():
                 lead = Client(stage="lead", lead_status="new", created_by_id=current_user().id, **data)
                 db.session.add(lead)
                 db.session.commit()
-                flash(f"Lead created: {lead.company_name}.", "success")
+                flash(f"Lead created: {lead.company_name}", "success")
                 return redirect(url_for("clients.detail", client_id=lead.id))
     return render_template("clients/form.html", data=data, duplicates=duplicates, record=None)
 

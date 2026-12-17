@@ -46,9 +46,9 @@
             {% if cell.over %}
             <span class="badge bg-danger">Over-allocated</span>
             {% endif %}
-            {% if cell.items %}
+            {% if cell['items'] %}
             <ul class="list-unstyled small mb-0 mt-1 text-dark fw-normal">
-              {% for item in cell.items %}
+              {% for item in cell['items'] %}
               <li>&bull; {{ item.engagement.code }} ({{ item.engagement.client.company_name }}): {{ "%.1f"|format(item.hours) }}h</li>
               {% endfor %}
             </ul>
